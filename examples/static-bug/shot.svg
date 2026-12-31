@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="420" viewBox="0 0 920 420" role="img" aria-label="Pebble notebook">
+  <rect width="920" height="420" fill="#fffdf8"/>
+  <rect x="48" y="48" width="280" height="324" rx="18" fill="#f3e6d4"/>
+  <rect x="360" y="72" width="500" height="36" rx="8" fill="#1c1915"/>
+  <rect x="360" y="132" width="420" height="18" rx="6" fill="#e2d8c8"/>
+  <rect x="360" y="168" width="460" height="18" rx="6" fill="#e2d8c8"/>
+  <rect x="360" y="204" width="300" height="18" rx="6" fill="#e2d8c8"/>
+  <rect x="360" y="268" width="160" height="44" rx="22" fill="#c4512c"/>
+</svg>

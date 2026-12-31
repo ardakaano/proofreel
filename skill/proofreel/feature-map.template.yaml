@@ -1,0 +1,38 @@
+version: 1
+site:
+  name: example-site
+start:
+  mode: auto
+viewports:
+  desktop:
+    width: 1280
+    height: 720
+  mobile:
+    width: 390
+    height: 844
+journeys:
+  - id: home
+    path: /
+    title: Home
+    reach:
+      - Open /
+    steps:
+      - goto: /
+    checks:
+      - status: 200
+      - heading: Welcome
+      - noBrokenImages: true
+      - noMobileOverflow: true
+  - id: pricing
+    path: /pricing/
+    title: Pricing
+    reach:
+      - Open /
+      - Follow the Pricing link
+    steps:
+      - goto: /
+      - click: Pricing
+    checks:
+      - status: 200
+      - heading: Pricing
+      - text: Start free

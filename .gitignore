@@ -1,0 +1,6 @@
+node_modules/
+.proofreel/
+examples/**/node_modules/
+examples/**/.next/
+examples/**/out/
+.DS_Store

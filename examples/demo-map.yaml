@@ -1,0 +1,26 @@
+version: 1
+site:
+  name: pebble
+viewports:
+  desktop:
+    width: 1280
+    height: 720
+  mobile:
+    width: 390
+    height: 844
+journeys:
+  - id: pricing
+    path: /pricing
+    title: Pricing
+    reach:
+      - Open /
+      - Follow See pricing
+    steps:
+      - goto: /
+      - click: See pricing
+    checks:
+      - status: 200
+      - heading: Pricing
+      - text: Start free
+      - noBrokenImages: true
+      - noMobileOverflow: true

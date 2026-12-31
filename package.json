@@ -1,0 +1,26 @@
+{
+  "name": "proofreel",
+  "version": "0.1.0",
+  "description": "Drop-in verification skill for AI coding agents: map a Next.js or static site, drive it with Playwright, and prove a change with before/after video.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "proofreel": "./bin/proofreel.mjs"
+  },
+  "files": [
+    "bin",
+    "skill",
+    "install.sh",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "proofreel": "node ./bin/proofreel.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "playwright": "1.66.1"
+  }
+}
