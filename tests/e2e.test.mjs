@@ -6,6 +6,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+import { hasFfmpeg } from '../skill/proofreel/scripts/media.mjs';
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BIN = path.join(ROOT, 'bin', 'proofreel.mjs');
 
@@ -29,7 +31,12 @@ test('the bundled demo proves a fix and exits 0', { timeout: 900000 }, () => {
   assert.match(run.report, /The change looks good/);
   assert.match(run.report, /New failures: 0/);
   assert.match(run.report, /\| pricing \| .* \| pass \| FIXED \|/);
-  assert.ok(fs.existsSync(path.join(run.out, 'side-by-side', 'pricing-mobile.mp4')));
+  assert.ok(fs.existsSync(path.join(run.out, 'after', 'report.md')), 'after report written');
+  if (hasFfmpeg()) {
+    assert.ok(fs.existsSync(path.join(run.out, 'side-by-side', 'pricing-mobile.mp4')), 'side-by-side mp4 written');
+  } else {
+    assert.ok(fs.existsSync(path.join(run.out, 'after', 'screenshots')), 'screenshots kept without ffmpeg');
+  }
   assert.ok(run.proof, 'proof.json written');
   assert.equal(run.proof.regressions, 0);
   assert.equal(run.proof.fixed, 1);
