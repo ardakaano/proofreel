@@ -56,6 +56,8 @@ node .agents/skills/proofreel/scripts/main.mjs run --dir out
 node .agents/skills/proofreel/scripts/main.mjs prove --before-dir ../site-before --after-dir .
 ```
 
+Add `--headed` to watch the browser while it records.
+
 ## What it checks
 
 - the journey reaches the page and the mapped heading or text is there
