@@ -12,12 +12,15 @@ function help() {
   return `proofreel — map a site, drive it, prove the change
 
 Usage:
-  proofreel init [--all] [--cursor] [--claude] [--opencode] [--agents]
+  proofreel init [--all] [--agents] [--claude] [--cursor] [--opencode]
   proofreel doctor
   proofreel map [--out .proofreel/feature-map.yaml]
   proofreel run [--map FILE] [--journey ID]
   proofreel prove [--base REF] [--before-dir DIR] [--after-dir DIR]
   proofreel serve --dir DIR --port 4173
+
+init installs into .agents/skills by default, or into whichever skill folder the
+repo already has. Pass --all to install every supported layout.
 
 Start overrides:
   --url URL          site is already running
@@ -27,6 +30,11 @@ Start overrides:
   --mode dev|static  Next.js override
   --rebuild          rebuild a static export
   --cwd DIR
+
+Exit codes (prove, run):
+  0  no failing checks
+  1  checks failing, but none of them are new
+  2  the change introduced a new failure (regression)
 `;
 }
 
@@ -109,7 +117,12 @@ export async function main(argv) {
   if (command === 'prove') {
     const result = await proveChange({ cwd, overrides: overridesOf(args) });
     console.log(`report ${result.report}`);
-    if (result.payload.afterFailed) process.exitCode = 1;
+    if (result.payload.regressions) {
+      console.log(`regressions: ${result.payload.regressions} (see report, exit 2)`);
+      process.exitCode = 2;
+    } else if (result.payload.afterFailed) {
+      process.exitCode = 1;
+    }
     return;
   }
 

@@ -11,16 +11,16 @@ This skill works on a Next.js app (dev server or static export) and on a plain f
 
 Playwright is the only runtime dependency. ffmpeg is optional; if it is missing, keep the screenshots and the raw video.
 
+Commands below use `.agents/skills/proofreel`, the default install path. Use whichever skill folder exists in this repo (`.agents/skills`, `.claude/skills`, `.cursor/skills`, or `.opencode/skills`).
+
 ## 1. Map
 
 From the site root:
 
 ```bash
-node .cursor/skills/proofreel/scripts/main.mjs doctor
-node .cursor/skills/proofreel/scripts/main.mjs map
+node .agents/skills/proofreel/scripts/main.mjs doctor
+node .agents/skills/proofreel/scripts/main.mjs map
 ```
-
-Use the skill path that exists in this repo (`.cursor/skills`, `.claude/skills`, `.opencode/skills`, or `.agents/skills`).
 
 `map` collects routes from `sitemap.xml`, Next.js `app/` and `pages/` folders, static HTML files, and a same-origin link crawl. It writes `.proofreel/feature-map.yaml`.
 
@@ -36,10 +36,10 @@ Add click steps for anything a URL alone cannot prove (menus, forms, theme toggl
 If auto-detect is wrong, pass an override:
 
 ```bash
-node .cursor/skills/proofreel/scripts/main.mjs map --url http://127.0.0.1:3000
-node .cursor/skills/proofreel/scripts/main.mjs map --cmd "npm run dev"
-node .cursor/skills/proofreel/scripts/main.mjs map --dir out
-node .cursor/skills/proofreel/scripts/main.mjs map --mode dev
+node .agents/skills/proofreel/scripts/main.mjs map --url http://127.0.0.1:3000
+node .agents/skills/proofreel/scripts/main.mjs map --cmd "npm run dev"
+node .agents/skills/proofreel/scripts/main.mjs map --dir out
+node .agents/skills/proofreel/scripts/main.mjs map --mode dev
 ```
 
 Or put the same keys in `proofreel.config.json`.
@@ -47,7 +47,7 @@ Or put the same keys in `proofreel.config.json`.
 ## 2. Run
 
 ```bash
-node .cursor/skills/proofreel/scripts/main.mjs run
+node .agents/skills/proofreel/scripts/main.mjs run
 ```
 
 This starts the site if needed, opens each journey on desktop (1280×720) and mobile (390×844), and records video. If video fails, it still saves a full-page screenshot.
@@ -78,7 +78,7 @@ A designed 404 journey may return 404. That status is expected there.
 Before merge, compare base and change:
 
 ```bash
-node .cursor/skills/proofreel/scripts/main.mjs prove --base main
+node .agents/skills/proofreel/scripts/main.mjs prove --base main
 ```
 
 `prove` checks out the base in a temporary git worktree, starts base and change on two ports, and writes:
@@ -87,15 +87,32 @@ node .cursor/skills/proofreel/scripts/main.mjs prove --base main
 - `.proofreel/proofs/<stamp>/after/`
 - `.proofreel/proofs/<stamp>/side-by-side/`
 - `.proofreel/proofs/<stamp>/report.md`
+- `.proofreel/proofs/<stamp>/proof.json`
 
 If the two versions are already running, or live in two folders:
 
 ```bash
-node .cursor/skills/proofreel/scripts/main.mjs prove --before-url http://127.0.0.1:4173 --after-url http://127.0.0.1:4174
-node .cursor/skills/proofreel/scripts/main.mjs prove --before-dir ./before --after-dir ./after
+node .agents/skills/proofreel/scripts/main.mjs prove --before-url http://127.0.0.1:4173 --after-url http://127.0.0.1:4174
+node .agents/skills/proofreel/scripts/main.mjs prove --before-dir ./before --after-dir ./after
 ```
 
 Paste `report.md` into the PR body. Attach the side-by-side video or the GIF. The after run must pass. The before run is allowed to fail; that is the point of the comparison.
+
+### Read the status column
+
+Each journey is labelled after the comparison:
+
+- `REGRESSION`: it passed before and fails now. The report lists the new failures first.
+- `FIXED`: it failed before and passes now.
+- `unchanged`, `still failing`: failing on both sides, nothing got worse.
+- `pass`: clean on both sides.
+
+Exit codes: `0` clean, `1` failing but nothing new, `2` the change introduced a new failure.
+
+If the command exits `2`, stop. Do not report the change as done and do not merge: fix the new
+failure, or say plainly that the change is not ready and show the failing journey.
+
+Quote the report numbers (before, after, fixed, new failures) and link the side-by-side clip. Never claim a check passed that you did not run.
 
 ## Start detection
 

@@ -1,0 +1,51 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['20', '22']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - run: npm ci
+
+      - run: npx playwright install --with-deps chromium
+
+      - run: npm test
+
+      - name: prove the bundled fix fixture
+        run: node ./bin/proofreel.mjs prove --cwd examples --before-dir static-bug --after-dir static --map demo-map.yaml --out /tmp/proofreel-fix
+
+      - name: fail the build when the fixture is reversed (regression must exit 2)
+        run: |
+          set +e
+          node ./bin/proofreel.mjs prove --cwd examples --before-dir static --after-dir static-bug --map demo-map.yaml --out /tmp/proofreel-regression
+          code=$?
+          set -e
+          echo "exit code: $code"
+          test "$code" -eq 2
+
+      - name: upload the fix proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: proof-node${{ matrix.node }}
+          path: |
+            /tmp/proofreel-fix/report.md
+            /tmp/proofreel-fix/proof.json
+            /tmp/proofreel-fix/side-by-side/
+          if-no-files-found: warn

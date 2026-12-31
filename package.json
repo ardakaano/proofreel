@@ -1,9 +1,29 @@
 {
   "name": "proofreel",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Drop-in verification skill for AI coding agents: map a Next.js or static site, drive it with Playwright, and prove a change with before/after video.",
   "type": "module",
   "license": "MIT",
+  "author": "Arda Kaan Ozcan",
+  "homepage": "https://github.com/ardakaano/proofreel#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ardakaano/proofreel.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ardakaano/proofreel/issues"
+  },
+  "keywords": [
+    "verification",
+    "playwright",
+    "screenshot",
+    "before-after",
+    "skill",
+    "agent",
+    "nextjs",
+    "static-site",
+    "qa"
+  ],
   "bin": {
     "proofreel": "./bin/proofreel.mjs"
   },
@@ -15,7 +35,9 @@
     "LICENSE"
   ],
   "scripts": {
-    "proofreel": "node ./bin/proofreel.mjs"
+    "proofreel": "node ./bin/proofreel.mjs",
+    "test": "node --test \"tests/*.test.mjs\"",
+    "test:e2e": "node --test tests/e2e.test.mjs"
   },
   "engines": {
     "node": ">=18"

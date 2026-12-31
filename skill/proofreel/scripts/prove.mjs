@@ -5,17 +5,91 @@ import { runMap } from './run.mjs';
 import { sideBySide, toGif } from './media.mjs';
 import { writeProveReport } from './report.mjs';
 import { defaultMapPath, generateMap, writeFeatureMap } from './map.mjs';
-import { exists, runCapture, stamp } from './util.mjs';
+import { PACKAGE_ROOT, exists, runCapture, stamp } from './util.mjs';
 
-function issuesFor(summary, id) {
-  const rows = summary.results.filter((item) => item.id === id);
-  const failed = rows.filter((item) => item.issues.length);
-  if (!failed.length) return 'pass';
-  return failed.map((item) => `${item.viewport}: ${item.issues[0]}`).join('; ');
+const MAX_TABLE_CHARS = 160;
+
+export function stripOrigin(text, origin) {
+  const value = String(text);
+  if (!origin) return value;
+  try {
+    return value.split(new URL(origin).origin).join('');
+  } catch {
+    return value;
+  }
+}
+
+export function viewFor(summary, id, origin) {
+  const rows = ((summary && summary.results) || []).filter((item) => item.id === id);
+  const failed = rows.filter((item) => item.issues && item.issues.length);
+  if (!failed.length) return { text: 'pass', count: 0, issues: [] };
+  const issues = failed.flatMap((item) => item.issues.map((issue) => `${item.viewport}: ${stripOrigin(issue, origin)}`));
+  const head = issues[0].length > MAX_TABLE_CHARS ? `${issues[0].slice(0, MAX_TABLE_CHARS - 1)}...` : issues[0];
+  const text = issues.length === 1 ? head : `${issues.length} issues, first: ${head}`;
+  return { text, count: issues.length, issues };
+}
+
+export function rowStatus(before, after) {
+  if (!before.count && !after.count) return 'pass';
+  if (before.count && !after.count) return 'fixed';
+  if (!before.count && after.count) return 'regression';
+  return before.issues.join('|') === after.issues.join('|') ? 'unchanged' : 'still-failing';
+}
+
+export function rowsFor(beforeSummary, afterSummary, origin) {
+  const ids = [
+    ...new Set([
+      ...(((beforeSummary && beforeSummary.results) || [])),
+      ...(((afterSummary && afterSummary.results) || [])),
+    ].map((item) => item.id)),
+  ];
+  return ids.map((id) => {
+    const before = viewFor(beforeSummary, id, origin);
+    const after = viewFor(afterSummary, id, origin);
+    return {
+      id,
+      status: rowStatus(before, after),
+      before: before.text,
+      after: after.text,
+      beforeIssues: before.issues,
+      afterIssues: after.issues,
+    };
+  });
+}
+
+export function countRows(rows) {
+  const regressions = rows.filter((row) => row.status === 'regression');
+  const fixed = rows.filter((row) => row.status === 'fixed');
+  const failing = rows.filter((row) => ['regression', 'still-failing', 'unchanged'].includes(row.status));
+  return {
+    regressions: regressions.length,
+    regressionRows: regressions,
+    fixed: fixed.length,
+    failing: failing.length,
+  };
 }
 
 async function git(cwd, args) {
   return runCapture('git', args, { cwd });
+}
+
+async function metaFor(cwd, base) {
+  let version = null;
+  try {
+    version = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8')).version;
+  } catch {
+    version = null;
+  }
+  const head = await git(cwd, ['rev-parse', '--short', 'HEAD']);
+  const status = await git(cwd, ['status', '--porcelain']);
+  return {
+    generatedAt: new Date().toISOString(),
+    proofreel: version,
+    node: process.versions.node,
+    commit: head.code === 0 ? head.stdout.trim() : null,
+    base: base || null,
+    dirty: status.code === 0 ? status.stdout.trim().length > 0 : null,
+  };
 }
 
 async function prepareWorktree(cwd, base) {
@@ -39,6 +113,7 @@ async function removeWorktree(cwd, dir) {
 }
 
 export async function proveChange({ cwd, overrides = {} }) {
+  const startedAt = Date.now();
   const outDir = overrides.out || path.join(cwd, '.proofreel', 'proofs', stamp());
   fs.mkdirSync(outDir, { recursive: true });
 
@@ -49,6 +124,9 @@ export async function proveChange({ cwd, overrides = {} }) {
     writeFeatureMap(mapFile, generated);
   }
 
+  const explicitPair = Boolean(overrides.beforeDir || overrides.afterDir || overrides.beforeUrl || overrides.afterUrl);
+  const base = explicitPair ? null : (overrides.base || 'HEAD~1');
+
   let beforeCwd = cwd;
   let afterCwd = cwd;
   let beforeOverrides = { ...overrides };
@@ -58,13 +136,12 @@ export async function proveChange({ cwd, overrides = {} }) {
   if (overrides.beforeUrl || overrides.afterUrl) {
     beforeOverrides = { ...overrides, url: overrides.beforeUrl || overrides.url };
     afterOverrides = { ...overrides, url: overrides.afterUrl || overrides.url };
-  } else if (overrides.beforeDir || overrides.afterDir) {
+  } else if (explicitPair) {
     beforeCwd = path.resolve(cwd, overrides.beforeDir || '.');
     afterCwd = path.resolve(cwd, overrides.afterDir || '.');
     beforeOverrides = { dir: beforeCwd };
     afterOverrides = { dir: afterCwd };
   } else {
-    const base = overrides.base || 'HEAD~1';
     worktree = await prepareWorktree(cwd, base);
     beforeCwd = worktree;
     afterCwd = cwd;
@@ -88,12 +165,9 @@ export async function proveChange({ cwd, overrides = {} }) {
       outDir: path.join(outDir, 'after'),
     });
 
-    const ids = [...new Set([...before.summary.results, ...after.summary.results].map((item) => item.id))];
-    const rows = ids.map((id) => ({
-      id,
-      before: issuesFor(before.summary, id),
-      after: issuesFor(after.summary, id),
-    }));
+    const origin = after.summary.url || before.summary.url;
+    const rows = rowsFor(before.summary, after.summary, origin);
+    const counts = countRows(rows);
 
     const side = [];
     fs.mkdirSync(path.join(outDir, 'side-by-side'), { recursive: true });
@@ -106,22 +180,32 @@ export async function proveChange({ cwd, overrides = {} }) {
     }
 
     let gif = null;
-    const changed = rows.find((row) => row.before !== 'pass' && row.after === 'pass');
+    const changed = rows.find((row) => row.status === 'fixed');
     const heroName = changed ? `${changed.id}-mobile.mp4` : null;
     const hero = (heroName && side.find((file) => file.endsWith(heroName)))
       || side.find((file) => file.includes('mobile'))
       || side[0];
     if (hero) gif = await toGif(hero, path.join(outDir, 'side-by-side', 'proof.gif'));
 
+    const meta = await metaFor(cwd, base);
+    meta.durationMs = Date.now() - startedAt;
+
     const payload = {
       beforeFailed: before.summary.failed,
       afterFailed: after.summary.failed,
+      regressions: counts.regressions,
+      fixed: counts.fixed,
+      failing: counts.failing,
       rows,
       sideBySide: side,
       gif,
+      meta,
     };
     const report = writeProveReport(outDir, payload);
-    fs.writeFileSync(path.join(outDir, 'proof.json'), `${JSON.stringify({ before: before.summary, after: after.summary, rows }, null, 2)}\n`);
+    fs.writeFileSync(
+      path.join(outDir, 'proof.json'),
+      `${JSON.stringify({ meta, before: before.summary, after: after.summary, rows, regressions: counts.regressions, fixed: counts.fixed }, null, 2)}\n`,
+    );
     return { outDir, report, payload, before, after };
   } finally {
     if (worktree) await removeWorktree(cwd, worktree);
